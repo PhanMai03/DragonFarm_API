@@ -1,0 +1,128 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum CycleStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum NightStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum ExpenseCategory {
+  FERTILIZER
+  PESTICIDE
+  LABOR
+  OTHER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String
+  name         String
+  role         UserRole @default(MEMBER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  farms        Farm[]
+
+  @@map("users")
+}
+
+model Farm {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  areaM2      Float?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  cycles      FarmCycle[]
+
+  @@index([ownerId])
+  @@map("farms")
+}
+
+model FarmCycle {
+  id                 String      @id @default(cuid())
+  farmId             String
+  name               String
+  startedAt          DateTime
+  endedAt            DateTime?
+  status             CycleStatus @default(ACTIVE)
+  bulbCount          Int
+  bulbWattage        Float
+  hoursPerNight      Float
+  appliedPricePerKwh Float
+  vatPercent         Float       @default(0)
+  estimatedYieldKg   Float
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  farm               Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  nights             ElectricityNight[]
+  expenses           Expense[]
+  harvests           Harvest[]
+
+  @@index([farmId, status])
+  @@map("farm_cycles")
+}
+
+model ElectricityNight {
+  id              String      @id @default(cuid())
+  cycleId         String
+  nightDate       DateTime
+  status          NightStatus @default(ACTIVE)
+  kwhConsumed     Float
+  appliedPricePerKwh Float
+  createdAt       DateTime    @default(now())
+  cycle           FarmCycle   @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleId, nightDate])
+  @@index([cycleId, status])
+  @@map("electricity_nights")
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  cycleId     String
+  category    ExpenseCategory
+  amount      Float
+  occurredAt  DateTime
+  description String?
+  createdAt   DateTime        @default(now())
+  cycle       FarmCycle       @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@index([cycleId, category])
+  @@map("expenses")
+}
+
+model Harvest {
+  id          String    @id @default(cuid())
+  cycleId     String
+  harvestedAt DateTime
+  gradeAKg    Float
+  gradeBKg    Float
+  gradeAPrice Float
+  gradeBPrice Float
+  createdAt   DateTime  @default(now())
+  cycle       FarmCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@index([cycleId, harvestedAt])
+  @@map("harvests")
+}
