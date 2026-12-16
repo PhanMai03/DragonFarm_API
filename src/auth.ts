@@ -9,7 +9,7 @@ if (!jwtSecret) {
   throw new Error("Thiếu biến môi trường JWT_SECRET.");
 }
 
-export type AuthUser = { id: string; email: string | null; phone: string | null; name: string; role: UserRole };
+export type AuthUser = { id: string; email: string | null; phone: string | null; name: string; role: UserRole; tokenVersion?: number };
 
 declare global {
   namespace Express {
@@ -28,7 +28,7 @@ export function comparePassword(password: string, passwordHash: string) {
 }
 
 export function createToken(user: AuthUser) {
-  return jwt.sign({ sub: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role }, jwtSecret, {
+  return jwt.sign({ sub: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role, ver: user.tokenVersion ?? 0 }, jwtSecret, {
     expiresIn: (process.env.JWT_EXPIRES_IN ?? "7d") as jwt.SignOptions["expiresIn"],
   });
 }
@@ -52,7 +52,12 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       return;
     }
 
-    req.user = { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role };
+    if (Number(payload.ver ?? 0) !== user.tokenVersion) {
+      res.status(401).json({ message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." });
+      return;
+    }
+
+    req.user = { id: user.id, email: user.email, phone: user.phone, name: user.name, role: user.role, tokenVersion: user.tokenVersion };
     next();
   } catch {
     res.status(401).json({ message: "Token không hợp lệ hoặc đã hết hạn." });
