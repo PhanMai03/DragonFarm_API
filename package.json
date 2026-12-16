@@ -7,7 +7,7 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/src/server.js",
-    "test": "tsc --noEmit",
+    "test": "tsc --noEmit && tsx --test src/phone.test.ts src/calculations.test.ts src/routes/farm.test.ts src/routes/auth.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -21,8 +21,10 @@
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "jsonwebtoken": "^9.0.3",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {
@@ -31,6 +33,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
     "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2"

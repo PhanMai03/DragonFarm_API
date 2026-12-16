@@ -17,6 +17,11 @@ enum CycleStatus {
   CANCELLED
 }
 
+enum CycleType {
+  NGHICH_VU
+  THUAN_VU
+}
+
 enum NightStatus {
   ACTIVE
   COMPLETED
@@ -30,29 +35,48 @@ enum ExpenseCategory {
   OTHER
 }
 
+enum ActivityType {
+  WATERING
+  FERTILIZER
+  PRUNING
+  SPRAYING
+  WEEDING
+  OTHER
+}
+
+enum CycleStage {
+  RECOVERY
+  LIGHTING
+  FRUIT_GROWING
+}
+
 model User {
-  id           String   @id @default(cuid())
-  email        String?  @unique
-  phone        String?  @unique
-  passwordHash String
-  name         String
-  role         UserRole @default(MEMBER)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  farms        Farm[]
+  id                     String     @id @default(cuid())
+  email                  String?    @unique
+  phone                  String?    @unique
+  passwordHash           String
+  resetPasswordTokenHash String?
+  resetPasswordExpiresAt DateTime?
+  tokenVersion           Int        @default(0)
+  name                   String
+  role                   UserRole   @default(MEMBER)
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+  farms                  Farm[]
+  auditLogs              AuditLog[]
 
   @@map("users")
 }
 
 model Farm {
-  id          String   @id @default(cuid())
+  id          String      @id @default(cuid())
   ownerId     String
   name        String
   areaM2      Float?
   description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  owner       User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   cycles      FarmCycle[]
 
   @@index([ownerId])
@@ -60,38 +84,45 @@ model Farm {
 }
 
 model FarmCycle {
-  id                 String      @id @default(cuid())
-  farmId             String
-  name               String
-  startedAt          DateTime
-  endedAt            DateTime?
-  status             CycleStatus @default(ACTIVE)
-  bulbCount          Int
-  bulbWattage        Float
-  hoursPerNight      Float
-  appliedPricePerKwh Float
-  vatPercent         Float       @default(0)
-  estimatedYieldKg   Float
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
-  farm               Farm        @relation(fields: [farmId], references: [id], onDelete: Cascade)
-  nights             ElectricityNight[]
-  expenses           Expense[]
-  harvests           Harvest[]
+  id                  String             @id @default(cuid())
+  farmId              String
+  name                String
+  cycleType           CycleType          @default(NGHICH_VU)
+  startedAt           DateTime
+  endedAt             DateTime?
+  lightingStartDate   DateTime?
+  budDate             DateTime?
+  bloomDate           DateTime?
+  expectedHarvestDate DateTime?
+  actualHarvestDate   DateTime?
+  status              CycleStatus        @default(ACTIVE)
+  bulbCount           Int?
+  bulbWattage         Float?
+  hoursPerNight       Float?
+  appliedPricePerKwh  Float
+  vatPercent          Float              @default(0)
+  estimatedYieldKg    Float
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  farm                Farm               @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  nights              ElectricityNight[]
+  expenses            Expense[]
+  harvests            Harvest[]
+  activities          FarmActivity[]
 
   @@index([farmId, status])
   @@map("farm_cycles")
 }
 
 model ElectricityNight {
-  id              String      @id @default(cuid())
-  cycleId         String
-  nightDate       DateTime
-  status          NightStatus @default(ACTIVE)
-  kwhConsumed     Float
+  id                 String      @id @default(cuid())
+  cycleId            String
+  nightDate          DateTime
+  status             NightStatus @default(ACTIVE)
+  kwhConsumed        Float
   appliedPricePerKwh Float
-  createdAt       DateTime    @default(now())
-  cycle           FarmCycle   @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  createdAt          DateTime    @default(now())
+  cycle              FarmCycle   @relation(fields: [cycleId], references: [id], onDelete: Cascade)
 
   @@unique([cycleId, nightDate])
   @@index([cycleId, status])
@@ -99,17 +130,61 @@ model ElectricityNight {
 }
 
 model Expense {
-  id          String          @id @default(cuid())
-  cycleId     String
-  category    ExpenseCategory
-  amount      Float
-  occurredAt  DateTime
-  description String?
-  createdAt   DateTime        @default(now())
-  cycle       FarmCycle       @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  id           String           @id @default(cuid())
+  cycleId      String
+  category     ExpenseCategory
+  amount       Float
+  occurredAt   DateTime
+  description  String?
+  isCredit     Boolean          @default(false)
+  supplierName String?
+  dueDate      DateTime?
+  createdAt    DateTime         @default(now())
+  cycle        FarmCycle        @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  payments     ExpensePayment[]
+  activities   FarmActivity[]
 
   @@index([cycleId, category])
+  @@index([supplierName])
   @@map("expenses")
+}
+
+model FarmActivity {
+  id             String       @id @default(cuid())
+  cycleId        String
+  type           ActivityType
+  doneAt         DateTime
+  productName    String?
+  quantity       Float?
+  unit           String?
+  target         String?
+  preHarvestDays Int?
+  note           String?
+  expenseId      String?
+  stage          CycleStage?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  cycle          FarmCycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  expense        Expense?     @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@index([cycleId, doneAt])
+  @@index([type])
+  @@index([expenseId])
+  @@map("farm_activities")
+}
+
+model ExpensePayment {
+  id        String   @id @default(cuid())
+  expenseId String
+  amount    Float
+  paidAt    DateTime
+  note      String?
+  createdAt DateTime @default(now())
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([expenseId])
+  @@map("expense_payments")
 }
 
 model Harvest {
@@ -125,4 +200,35 @@ model Harvest {
 
   @@index([cycleId, harvestedAt])
   @@map("harvests")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String?
+  action      String
+  entityType  String
+  entityId    String?
+  description String
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model OtpCode {
+  id        String    @id @default(cuid())
+  phone     String
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  usedAt    DateTime?
+  requestIp String
+  createdAt DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([requestIp, createdAt])
+  @@map("otp_codes")
 }
